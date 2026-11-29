@@ -125,4 +125,65 @@ GHSA-2g68-c3qc-8985 (CVE-2024-34069) en pkg:pypi/werkzeug@3.0.1 tiene estado not
 9. **Valor de un documento VEX:** Ignorar una alerta en la interfaz oculta el aviso sin dejar rastro técnico auditable; un documento VEX (OpenVEX) comunica formalmente y en formato legible por máquinas si una vulnerabilidad presente en el SBOM afecta realmente al producto. En `docs/evidencias/reportaudit.openvex.json` documenté que `CVE-2024-34069` (`werkzeug@3.0.1`) tiene estado `not_affected` con justificación `vulnerable_code_not_in_execute_path` porque la aplicación se ejecuta con `debug=False`.
 10. **Instalador de herramientas y el caso Trivy 2026:** El instalador descarga el binario oficial y verifica su huella criptográfica (`SHA256SUMS`) antes de ejecutarlo para detectar corrupción o sustitución en tránsito. Sin embargo, como mostró el incidente de compromiso de cadena de suministro en 2026, verificar el hash de un lanzamiento solo garantiza integridad respecto a lo publicado, pero no protege si la cuenta o el *pipeline* de publicación del proveedor original fue comprometido y firmó/publicó un binario malicioso.
 11. **Código limpio vs. historial en Gitleaks:** Gitleaks escanea todo el árbol de commits del repositorio: aunque `HEAD` ya no tenga claves, los commits iniciales aún contienen los literales de `NOTIFICATION_API_KEY` y `SMTP_PASSWORD`. Reescribir el historial con `git-filter-repo` limpia el repositorio, pero la única medida que cierra realmente el riesgo es la rotación/revocación de ambas credenciales.
-12. **Ratchet y `pip-audit`:** Exigir `pip-audit` como bloqueo desde el principio habría paralizado el flujo de trabajo antes de tener configurado Dependabot y el proceso de actualización. La estrategia *ratchet* (trinquete) consiste en medir primero, corregir la deuda existente y activar después el *check* obligatorio para garantizar que el nivel de seguridad nunca retroceda respecto al nuevo estándar limpio.
+12. **Ratchet y `pip-audit`:** Exigir `pip-audit` como bloqueo desde el principio habría paralizado el flujo de trabajo antes de tener configurado Dependabot y el proceso de actualización. La estrategia *ratchet* (trinquete) consiste en medir primero, corregir la deuda existente y activar después el *check* obligatorio para garantizar que el nivel de seguridad nunca retroceda respecto al nuevo estándar limpio.---
+
+## Bloque final – Publicar y demostrar (Partes O–T)
+
+### O. Secretos en el historial (Gitleaks)
+
+| Escaneo | Comando | N.º de hallazgos | Commit(s) donde aparecen |
+|---|---|---|---|
+| Código actual, reglas por defecto | `gitleaks dir app` | 0 | Ninguno |
+| Historial, reglas por defecto | `gitleaks git .` | 1 | `<hash>` (commit inicial) |
+| Historial, con regla propia | `gitleaks git . -c .gitleaks.toml` | 2 | `<hash>` (commit inicial) |
+| Historial, tras .gitleaksignore | `gitleaks git . -c .gitleaks.toml` | 0 | Ninguno (baseline aplicada) |
+
+¿Por qué el código actual está limpio y el historial no? ¿Qué medida de la Parte M cierra el riesgo y cuál no lo cierra?
+
+El código actual está limpio porque en la Parte M se sustituyeron las credenciales en un commit nuevo, pero Git conserva intactos los commits anteriores en su historial (`git log -p`). La medida que cierra realmente el riesgo es **rotar/revocar las credenciales** para invalidarlas; borrarlas del código en un commit posterior no las elimina del historial ni de clones previos (y registrarlas en `.gitleaksignore` solo excluye esos dos hallazgos concretos sin desactivar la regla).
+
+### P. Puertas obligatorias en main
+
+| Check | ¿Exigido en main? | Resultado en el PR de prueba (test/puerta-sca) |
+|---|---|---|
+| SAST - SonarQube Cloud | Sí | Pasa (verde) |
+| SAST - CodeQL | Sí | Pasa (verde) |
+| SCA - pip-audit | Sí | Falla (rojo): detecta `werkzeug 3.0.1` vulnerable y bloquea el merge |
+| Secretos - Gitleaks | Sí | Pasa (verde) |
+
+### Q. Política de seguridad y canal privado
+
+- **Política (`SECURITY.md`):** Publicada en `main` con soporte para la rama `1.x` hasta `2031-10-31` (5 años) y plazos de divulgación coordinada (3 días hábiles de acuse, 10 de evaluación inicial y 90 días para publicar parche/aviso).
+- **Canal privado y simulacro:** *Private vulnerability reporting* activado en Settings. Reporte privado recibido de `gmg331` sobre la inyección SQL ya corregida en `/reportes` (`cliente`), aceptado como borrador `<GHSA-xxxx-xxxx-xxxx>` sin publicar (`CWE-89`, CVSS `6.5 Medium`, `CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N`).
+- **Punto de control:** Un investigador no debe abrir un Issue público porque expone la vulnerabilidad a atacantes antes de que exista un parche. Con un borrador privado (GHSA), el responsable coordina la solución, asigna severidad/CWE y prepara la corrección en una bifurcación privada antes de hacer público el aviso. La obligación legal de notificación (CRA / P2) se activaría solo ante una vulnerabilidad explotada activamente o un incidente grave en producción; este simulacro no la activa porque trata un fallo ya corregido sin explotación activa.
+
+### R. Versión 1.0.0 verificable
+
+| Comprobación | Comando | Resultado |
+|---|---|---|
+| Huellas SHA-256 | `sha256sum -c SHA256SUMS` | `reportaudit-1.0.0.tar.gz: OK` y `reportaudit-sbom.cdx.json: OK` |
+| Procedencia (SLSA) | `gh attestation verify reportaudit-1.0.0.tar.gz --repo gregorio-mg/reportaudit-lab` | `Verification succeeded!` (atestación SLSA verificada para `refs/tags/v1.0.0` desde `.github/workflows/publicar-version.yml`) |
+| SBOM atestado | `gh attestation verify reportaudit-1.0.0.tar.gz --repo gregorio-mg/reportaudit-lab --predicate-type https://cyclonedx.org/bom` | `Verification succeeded!` (SBOM CycloneDX verificado criptográficamente sobre el digest `sha256:02c5637a...`) |
+| Archivo alterado | `gh attestation verify alterado.tar.gz --repo gregorio-mg/reportaudit-lab` | Fallo de verificación (`HTTP 404: Not Found` para el digest `sha256:02f4f327...`; sin atestación válida) |
+
+**Punto de control (qué detecta cada comprobación y qué no):**
+- **Huellas SHA-256 (`SHA256SUMS`):** Detectan descargas corruptas o alteraciones accidentales, pero no protegen si un atacante modifica el paquete y también sustituye el fichero `SHA256SUMS` en un servidor o espejo comprometido.
+- **Procedencia firmada (Sigstore / SLSA):** Detecta cualquier sustitución o manipulación del artefacto publicada incluso si el atacante recalcula las huellas, ya que no puede falsificar la firma OIDC vinculada al repositorio, commit y workflow `.github/workflows/publicar-version.yml`.
+- **SBOM atestado:** Garantiza que el inventario de componentes (`reportaudit-sbom.cdx.json`) corresponde exactamente a ese paquete concreto y no ha sido intercambiado por otro para ocultar una dependencia vulnerable.
+- **Ataque que ninguna detectaría:** Ninguna detectaría código malicioso introducido en el repositorio **antes** de etiquetar la versión (por ejemplo, si se compromete el propio workflow de publicación o se fusiona una puerta trasera en `main` antes del `tag`), porque las atestaciones certifican fielmente qué workflow y commit generaron el paquete, no la ausencia de fallos o puertas traseras en el código fuente.
+
+### S. Madurez (OpenSSF Scorecard)
+
+| Check | Puntuación (0–10) | Qué la explica |
+|---|---|---|
+| Puntuación global | | |
+| | | |
+| | | |
+| | | |
+| | | |
+
+### T. Expediente de evidencias
+
+Ver `docs/cra/expediente-evidencias.md`.
+
+Compara el expediente con tu respuesta B5 de la Práctica 2: ¿qué evidencia imaginaste que ahora existe de verdad, y cuál sigue sin existir?
