@@ -176,11 +176,12 @@ El código actual está limpio porque en la Parte M se sustituyeron las credenci
 
 | Check | Puntuación (0–10) | Qué la explica |
 |---|---|---|
-| Puntuación global | | |
-| | | |
-| | | |
-| | | |
-| | | |
+| Puntuación global | `7.0` | Muy alta en prácticas críticas (`Dangerous-Workflow`, `Token-Permissions`, `Vulnerabilities`, `Security-Policy` y `SAST` en `10/10`, y `8/10` en `Signed-Releases` y `Code-Review`), penalizada por checks de antigüedad o metadatos externos. |
+| `Maintained` | `0` | El repositorio tiene menos de 90 días de antigüedad, por lo que Scorecard aún no registra actividad sostenida en ese periodo. |
+| `Pinned-Dependencies` | `0` | Las acciones de GitHub están fijadas por etiqueta semántica (`@v6`, `@v4`) en lugar de por su hash SHA-1 completo de commit. |
+| `Fuzzing` | `0` | No hay integrado ningún motor de fuzzing continuo (como ClusterFuzzLite) en los workflows. |
+| `License` | `0` | No existe un archivo `LICENSE` estándar en la raíz del repositorio. |
+| `CII-Best-Practices` | `0` | El proyecto no tiene registrada una insignia activa en OpenSSF Best Practices (y `Contributors` también marca `0` al no haber colaboradores de distintas organizaciones). |
 
 ### T. Expediente de evidencias
 
