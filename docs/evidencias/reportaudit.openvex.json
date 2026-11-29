@@ -1,0 +1,16 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/gregorio-mg/reportaudit-lab/vex/2026-001",
+  "author": "Gregorio Matías García",
+  "timestamp": "2026-11-29T17:49:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": { "name": "CVE-2024-34069" },
+      "products": [ { "@id": "pkg:pypi/werkzeug@3.0.1" } ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "La vulnerabilidad afecta únicamente al debugger interactivo de Werkzeug cuando el modo debug está activado (debug=True). En las últimas líneas de app/servicio.py, la aplicación arranca explícitamente con el modo de depuración desactivado (debug=False), por lo que el código vulnerable del debugger nunca entra en la ruta de ejecución."
+    }
+  ]
+}
